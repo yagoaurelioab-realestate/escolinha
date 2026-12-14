@@ -1,0 +1,81 @@
+name: Gerar app Windows
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+
+      - name: Descompactar o projeto
+        shell: pwsh
+        run: Expand-Archive -Path escolinha-codigo.zip -DestinationPath projeto -Force
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Montar o app desktop
+        run: |
+          mkdir -p desktop
+          cp -r projeto/www desktop/www
+          cat > desktop/main.js <<'EOF'
+          const { app, BrowserWindow, Menu } = require('electron');
+          const path = require('path');
+          app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+          function criar() {
+            const w = new BrowserWindow({
+              width: 1100, height: 820, minWidth: 380, minHeight: 600,
+              backgroundColor: '#ffd23f', title: 'Escolinha de inglês',
+              icon: path.join(__dirname, 'www', 'icons', 'icon-512.png'),
+              autoHideMenuBar: true,
+              webPreferences: { contextIsolation: true }
+            });
+            Menu.setApplicationMenu(null);
+            w.loadFile(path.join(__dirname, 'www', 'index.html'));
+          }
+          app.whenReady().then(criar);
+          app.on('window-all-closed', () => app.quit());
+          EOF
+          cat > desktop/package.json <<'EOF'
+          {
+            "name": "escolinha",
+            "version": "1.0.0",
+            "description": "Escolinha de inglês",
+            "author": "Escolinha",
+            "main": "main.js",
+            "build": {
+              "appId": "com.escolinha.ingles",
+              "productName": "Escolinha",
+              "publish": null,
+              "files": ["main.js", "www/**/*"],
+              "win": { "target": ["nsis", "portable"], "icon": "www/icons/icon-512.png" },
+              "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "Escolinha", "artifactName": "Escolinha-instalador.exe" },
+              "portable": { "artifactName": "Escolinha-portatil.exe" }
+            }
+          }
+          EOF
+
+      - name: Instalar Electron
+        working-directory: desktop
+        run: npm install --save-dev electron@31 electron-builder@24
+
+      - name: Gerar o instalador .exe
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --win --publish never
+
+      - name: Guardar os arquivos na aba Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Escolinha-Windows
+          path: desktop/dist/*.exe
