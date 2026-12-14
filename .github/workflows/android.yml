@@ -8,8 +8,11 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar o projeto
+      - name: Baixar o repositório
         uses: actions/checkout@v4
+
+      - name: Descompactar o projeto
+        run: unzip -o -q escolinha-codigo.zip -d .
 
       - name: Instalar Node.js
         uses: actions/setup-node@v4
